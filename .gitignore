@@ -1,0 +1,63 @@
+# =============================================================================
+# Sensitive data – do not commit to source control
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Terraform (state, vars, local overrides)
+# -----------------------------------------------------------------------------
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+.terraform/
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# Terraform variable files (contain VPS IPs, SSH paths, API credentials)
+*.tfvars
+!*.tfvars.example
+# Explicit paths (e.g. if filename has trailing space or was tracked before .gitignore)
+customer/terraform/contabo/terraform.tfvars
+customer/terraform/contabo/terraform.tfvars 
+customer/terraform/contabo/image/terraform.tfvars
+
+# -----------------------------------------------------------------------------
+# Keys, certificates, SSH
+# -----------------------------------------------------------------------------
+*.pem
+*.key
+*.crt
+*.cer
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+id_ecdsa
+
+# -----------------------------------------------------------------------------
+# Secrets and environment files
+# -----------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+!.env.*.example
+secrets/
+*.secret
+*.secrets
+credentials.json
+credentials.*.json
+service-account*.json
+
+# -----------------------------------------------------------------------------
+# OS and editor
+# -----------------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~

@@ -1,0 +1,11 @@
+vps_host             = "YOUR_VPS_IP_OR_HOSTNAME"
+ssh_user             = "root"
+ssh_private_key_path = "~/.ssh/id_ed25519"
+ssh_port             = 22
+
+environment = "production"
+app_name    = "b2-shopping"
+timezone    = "UTC"
+
+enable_node_exporter   = true
+disable_password_auth = true

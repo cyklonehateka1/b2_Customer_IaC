@@ -1,0 +1,2 @@
+# GCP Terraform configuration will be added here
+# This matches the Contabo setup but for Google Cloud Platform (cold standby DR)

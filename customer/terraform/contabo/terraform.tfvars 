@@ -1,0 +1,11 @@
+vps_host             = "167.86.95.121"
+ssh_user             = "root"
+ssh_private_key_path = "~/.ssh/contabo_vps"
+ssh_port             = 22
+
+environment = "production"
+app_name    = "b2-shopping"
+timezone    = "UTC"
+
+enable_node_exporter   = true
+disable_password_auth = true

@@ -1,0 +1,6 @@
+contabo_client_id     = "your-contabo-client-id"
+contabo_client_secret = "your-contabo-client-secret"
+instance_id           = "12345678"
+
+snapshot_name        = "b2-shopping-deployed"
+snapshot_description = "Customer app deployment snapshot"
