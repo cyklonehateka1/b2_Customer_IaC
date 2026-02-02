@@ -22,9 +22,8 @@ variable "environment" {
 }
 
 variable "app_name" {
-  type        = string
-  default     = "b2-shopping"
-  description = "App name for paths (e.g. /opt/b2-shopping). B2 Shopping."
+  type    = string
+  default = "b2-shopping"
 }
 
 variable "timezone" {

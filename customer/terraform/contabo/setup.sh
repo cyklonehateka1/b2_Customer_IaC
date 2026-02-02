@@ -9,20 +9,19 @@ SSH_PORT="${SSH_PORT:-22}"
 ENABLE_NODE_EXPORTER="${ENABLE_NODE_EXPORTER:-true}"
 DISABLE_PASSWORD_AUTH="${DISABLE_PASSWORD_AUTH:-true}"
 
-# Sanitize APP_NAME: only alphanumeric, hyphen, underscore (prevents path traversal)
 APP_NAME="${APP_NAME//[^a-zA-Z0-9_-]/}"
 [ -z "$APP_NAME" ] && APP_NAME="b2-shopping"
 
 log() { echo "[$(date +%Y-%m-%dT%H:%M:%S)] $*"; }
 
-log "Starting VPS setup for $APP_NAME (environment: $ENVIRONMENT)"
+log "Setup $APP_NAME"
 
-log "Updating system packages..."
+log "Updating packages..."
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get upgrade -y -qq
 
-log "Installing essential packages..."
+log "Installing packages..."
 apt-get install -y -qq \
   curl \
   wget \
@@ -43,52 +42,52 @@ apt-get install -y -qq \
   cron \
   logrotate
 
-log "Installing Nginx..."
+log "Nginx..."
 apt-get install -y -qq nginx
 
-log "Installing PgBouncer..."
+log "PgBouncer..."
 apt-get install -y -qq pgbouncer
 
-log "Installing Certbot (Let's Encrypt)..."
+log "Certbot..."
 apt-get install -y -qq certbot python3-certbot-nginx
 
-log "Installing PostgreSQL client..."
+log "PostgreSQL client..."
 apt-get install -y -qq postgresql-client
 
-log "Installing Redis tools..."
+log "Redis tools..."
 apt-get install -y -qq redis-tools
 
-log "Installing rclone (S3-compatible backup)..."
+log "rclone..."
 if ! command -v rclone &>/dev/null; then
   curl -fsSL https://rclone.org/install.sh | bash
 else
-  log "rclone already installed"
+  log "rclone ok"
 fi
 
 if ! command -v docker &>/dev/null; then
-  log "Installing Docker..."
+  log "Docker..."
   curl -fsSL https://get.docker.com -o /tmp/get-docker.sh
   sh /tmp/get-docker.sh
   rm /tmp/get-docker.sh
 else
-  log "Docker already installed"
+  log "Docker ok"
 fi
 
 if ! docker compose version &>/dev/null 2>&1; then
-  log "Installing Docker Compose plugin..."
+  log "Docker Compose..."
   mkdir -p /usr/local/lib/docker/cli-plugins
   COMPOSE_VERSION=$(curl -fsS https://api.github.com/repos/docker/compose/releases/latest | jq -r .tag_name)
   curl -fsSL "https://github.com/docker/compose/releases/download/${COMPOSE_VERSION}/docker-compose-linux-$(uname -m)" -o /usr/local/lib/docker/cli-plugins/docker-compose
   chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
 else
-  log "Docker Compose already installed"
+  log "Docker Compose ok"
 fi
 
 usermod -aG docker root 2>/dev/null || true
 systemctl enable docker
 systemctl start docker
 
-log "Configuring firewall..."
+log "Firewall..."
 ufw --force reset
 ufw default deny incoming
 ufw default allow outgoing
@@ -101,7 +100,7 @@ ufw allow from 127.0.0.1 to any port 6432 proto tcp comment 'PgBouncer local'
 ufw allow from 127.0.0.1 to any port 9100 proto tcp comment 'Node exporter local'
 ufw --force enable
 
-log "Configuring Fail2Ban..."
+log "Fail2Ban..."
 cat > /etc/fail2ban/jail.local <<FAIL2BAN
 [DEFAULT]
 bantime = 3600
@@ -118,10 +117,9 @@ systemctl enable fail2ban
 systemctl restart fail2ban
 
 if [ "$DISABLE_PASSWORD_AUTH" = "true" ]; then
-  log "Disabling SSH password authentication..."
   AUTH_KEYS="${HOME:-/root}/.ssh/authorized_keys"
   if [ ! -s "$AUTH_KEYS" ]; then
-    log "WARNING: No authorized_keys found at $AUTH_KEYS - skipping password disable to avoid lockout."
+    log "WARNING: No authorized_keys, skipping"
   else
     sed -i 's/#*PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config
     sed -i 's/#*PermitRootLogin.*/PermitRootLogin prohibit-password/' /etc/ssh/sshd_config
@@ -130,19 +128,19 @@ if [ "$DISABLE_PASSWORD_AUTH" = "true" ]; then
     else
       systemctl restart sshd
     fi
-    log "SSH password auth disabled; key-based only."
+    log "SSH password off"
   fi
 fi
 
-log "Setting timezone to $TIMEZONE..."
+log "Timezone $TIMEZONE"
 timedatectl set-timezone "$TIMEZONE"
 
-log "Creating application directories..."
+log "Dirs..."
 mkdir -p /opt/"$APP_NAME"/{config,logs,backups,data,nginx/sites-available,nginx/snippets,nginx/ssl,traefik,ssl/certs,scripts}
 chmod -R 755 /opt/"$APP_NAME"
 setfacl -R -d -m u::rwx,g::rwx,o::rx /opt/"$APP_NAME" 2>/dev/null || true
 
-log "Configuring Nginx..."
+log "Nginx..."
 mkdir -p /etc/nginx/snippets-app
 cat > /etc/nginx/snippets-app/proxy-common.conf <<'NGINX'
 proxy_http_version 1.1;
@@ -156,9 +154,7 @@ proxy_read_timeout 60s;
 NGINX
 
 cat > /opt/"$APP_NAME"/nginx/sites-available/api <<'NGINX'
-# API reverse proxy - point to your backend (e.g. Docker service on 3000)
-# Enable: ln -sf /opt/APP_NAME/nginx/sites-available/api /etc/nginx/sites-enabled/
-# Replace APP_NAME with actual app_name value
+# ln -sf /opt/b2-shopping/nginx/sites-available/api /etc/nginx/sites-enabled/
 # upstream api_backend {
 #     server 127.0.0.1:3000;
 #     keepalive 32;
@@ -177,7 +173,7 @@ cat > /opt/"$APP_NAME"/nginx/sites-available/api <<'NGINX'
 # }
 NGINX
 
-log "Configuring PgBouncer..."
+log "PgBouncer..."
 cat > /etc/pgbouncer/pgbouncer.ini <<'PGBOUNCER'
 [databases]
 * = host=127.0.0.1 port=5432
@@ -196,9 +192,8 @@ chown postgres:postgres /etc/pgbouncer/userlist.txt 2>/dev/null || true
 systemctl enable pgbouncer
 systemctl stop pgbouncer 2>/dev/null || true
 
-log "Configuring Traefik placeholder..."
+log "Traefik..."
 cat > /opt/"$APP_NAME"/traefik/traefik.yml <<'TRAEFIK'
-# Traefik static config - use when running Traefik in Docker
 # api:
 #   dashboard: true
 # entryPoints:
@@ -213,7 +208,7 @@ cat > /opt/"$APP_NAME"/traefik/traefik.yml <<'TRAEFIK'
 TRAEFIK
 mkdir -p /opt/"$APP_NAME"/traefik/dynamic
 
-log "Configuring logrotate..."
+log "Logrotate..."
 cat > /etc/logrotate.d/"$APP_NAME" <<LOGROTATE
 /opt/$APP_NAME/logs/*.log {
     daily
@@ -226,12 +221,9 @@ cat > /etc/logrotate.d/"$APP_NAME" <<LOGROTATE
 }
 LOGROTATE
 
-log "Creating backup script placeholder..."
+log "Backup script..."
 cat > /opt/"$APP_NAME"/scripts/backup-db.sh <<'BACKUP'
 #!/bin/bash
-# Daily DB backup - customize and add to cron (e.g. 0 2 * * *)
-# Set: PGDATABASE, PGHOST, PGUSER, RCLONE_REMOTE, RCLONE_PATH
-# Example: pg_dump | gzip | rclone rcat remote:backups/db/backup-$(date +%Y%m%d).sql.gz
 set -e
 # PGDATABASE="${PGDATABASE:-b2_shopping}"
 # PGHOST="${PGHOST:-127.0.0.1}"
@@ -239,7 +231,7 @@ set -e
 # mkdir -p "$BACKUP_DIR"
 # pg_dump -h "$PGHOST" -U postgres "$PGDATABASE" | gzip > "$BACKUP_DIR/backup-$(date +%Y%m%d-%H%M%S).sql.gz"
 # rclone copy "$BACKUP_DIR" remote:backups/ --include "*.sql.gz"
-echo "Backup script placeholder - configure PGDATABASE (e.g. b2_shopping), rclone remote, and cron"
+echo "Configure PGDATABASE, rclone remote, cron"
 BACKUP
 chmod +x /opt/"$APP_NAME"/scripts/backup-db.sh
 
@@ -251,12 +243,12 @@ services:
     image: hello-world
     restart: "no"
 COMPOSE
-  log "Created placeholder docker-compose.yml at /opt/$APP_NAME/"
+  log "docker-compose.yml at /opt/$APP_NAME/"
 fi
 
 if [ "$ENABLE_NODE_EXPORTER" = "true" ]; then
   if ! systemctl is-active --quiet prometheus-node-exporter 2>/dev/null; then
-    log "Installing Prometheus node exporter..."
+    log "Node exporter..."
     NODE_EXPORTER_VERSION="1.7.0"
     NODE_EXPORTER_URL="https://github.com/prometheus/node_exporter/releases/download/v${NODE_EXPORTER_VERSION}/node_exporter-${NODE_EXPORTER_VERSION}.linux-amd64.tar.gz"
     wget -q "$NODE_EXPORTER_URL" -O /tmp/node_exporter.tar.gz || { log "ERROR: Failed to download node_exporter"; exit 1; }
@@ -283,13 +275,13 @@ NODEEXP
     systemctl daemon-reload
     systemctl enable prometheus-node-exporter
     systemctl start prometheus-node-exporter
-    log "Node exporter installed (port 9100)"
+    log "Node exporter on 9100"
   else
-    log "Node exporter already running"
+    log "Node exporter ok"
   fi
 fi
 
-log "Applying sysctl tuning..."
+log "sysctl..."
 SYSCTL_CONF="/etc/sysctl.d/99-app.conf"
 if ! grep -q 'net.core.somaxconn' "$SYSCTL_CONF" 2>/dev/null; then
   cat >> "$SYSCTL_CONF" <<'SYSCTL'
@@ -299,9 +291,9 @@ fs.file-max = 2097152
 SYSCTL
   sysctl -p "$SYSCTL_CONF" 2>/dev/null || true
 else
-  log "sysctl tuning already present"
+  log "sysctl ok"
 fi
 
 echo "vps_setup_completed_at=$(date -Iseconds)" > /opt/"$APP_NAME"/config/setup-complete
-log "VPS setup completed."
+log "Done."
 echo "Setup completed at $(date)" >> /var/log/vps-setup.log

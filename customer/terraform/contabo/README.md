@@ -1,134 +1,98 @@
-# B2 Shopping - Contabo (Existing VPS)
+# Contabo VPS setup (existing box)
 
-Terraform configures your **existing** Contabo VPS (12GB Ubuntu) for the B2 Shopping platform. It does not provision a new server; it connects via SSH and runs a full setup so the box is ready for deployment.
+Terraform does not create a VPS. It SSHs into your existing Contabo VPS, uploads `setup.sh`, and runs it. The script installs and configures everything.
 
-## What Gets Configured
+## What gets configured
 
-**System**
-- System update, essential packages (curl, wget, git, jq, cron, logrotate, etc.)
-- Timezone (default UTC)
-- Sysctl tuning (somaxconn, file-max)
-- SSH key-only (optional, default on)
-
-**Containers**
-- **Docker** and **Docker Compose** (plugin)
-
-**Reverse proxy / API gateway**
-- **Nginx** – installed, snippet dir `/etc/nginx/snippets-app/`, sample API proxy in `/opt/b2-shopping/nginx/sites-available/api` (enable via symlink to sites-enabled)
-- **Traefik** – config dir `/opt/b2-shopping/traefik/` with sample `traefik.yml` (use when running Traefik in Docker)
-
-**Database**
-- **PostgreSQL client** (psql)
-- **PgBouncer** – installed, config in `/etc/pgbouncer/pgbouncer.ini`, not started until you set `userlist.txt` and DB credentials
-
-**Cache / queues**
-- **Redis tools** (redis-cli)
-
-**Backups**
-- **rclone** – for S3-compatible backup upload
-- **Backup script** – `/opt/b2-shopping/scripts/backup-db.sh` (placeholder; set PGDATABASE to `b2_shopping`, rclone remote, and cron)
-
-**TLS**
-- **Certbot** (Let's Encrypt) and **python3-certbot-nginx**
-
-**Security**
-- **UFW** – SSH, 80, 443; PostgreSQL (5432), Redis (6379), PgBouncer (6432), node exporter (9100) localhost-only
-- **Fail2Ban** for SSH
-
-**Monitoring**
-- **Prometheus node exporter** (port 9100, localhost-only)
-
-**App layout**
-- `/opt/b2-shopping/{config,logs,backups,data,nginx,traefik,ssl/certs,scripts}`
-- Placeholder **docker-compose.yml** at `/opt/b2-shopping/`
-- **Logrotate** for `/opt/b2-shopping/logs/*.log`
-
-After `terraform apply`, SSH in and deploy (e.g. add your docker-compose stack and start services).
+- **System:** apt update/upgrade, packages (curl, wget, git, jq, ufw, fail2ban, cron, logrotate), timezone, sysctl (somaxconn, file-max), optional SSH key-only
+- **Containers:** Docker, Docker Compose plugin
+- **Proxy:** Nginx (`/etc/nginx/snippets-app/`), sample API site in `/opt/b2-shopping/nginx/sites-available/api`
+- **DB:** PostgreSQL client, PgBouncer (`/etc/pgbouncer/`; you set `userlist.txt` and DB credentials)
+- **Cache:** redis-tools
+- **Backups:** rclone, `/opt/b2-shopping/scripts/backup-db.sh` (set PGDATABASE=b2_shopping, rclone remote, cron)
+- **TLS:** Certbot, python3-certbot-nginx
+- **Security:** UFW (SSH, 80, 443; 5432/6379/6432/9100 localhost only), Fail2Ban
+- **Monitoring:** Prometheus node exporter (9100, localhost)
+- **Paths:** `/opt/b2-shopping/{config,logs,backups,data,nginx,traefik,ssl/certs,scripts}`, docker-compose.yml, logrotate for `/opt/b2-shopping/logs/*.log`
 
 ## Prerequisites
 
-1. **Existing Contabo VPS** (12GB, Ubuntu) with its **IP or hostname**
-2. **SSH key** that you used when you first logged in
-3. **Terraform** >= 1.0
-
-## Quick Start
-
-1. **Copy and edit variables:**
-   ```bash
-   cp terraform.tfvars.example terraform.tfvars
-   # Edit: vps_host (your VPS IP), ssh_private_key_path
-   ```
-
-2. **Apply:**
-   ```bash
-   terraform init
-   terraform plan
-   terraform apply
-   ```
-
-3. **Deploy your app:**
-   ```bash
-   ssh -i /path/to/key root@YOUR_VPS_IP
-   cd /opt/b2-shopping
-   # Add your real docker-compose.yml (PostgreSQL, Redis, backend, etc.) and run:
-   docker compose up -d
-   ```
+- Existing Contabo VPS (Ubuntu), IP or hostname
+- SSH key that can log in as root (or add key via Contabo panel / one-time password)
+- Terraform >= 1.0
 
 ## Variables
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `vps_host` | IP or hostname of your VPS | (required) |
-| `ssh_user` | SSH user | `root` |
-| `ssh_private_key_path` | Path to SSH private key | (required) |
-| `ssh_port` | SSH port | `22` |
-| `environment` | Environment name | `production` |
-| `app_name` | App name (used for paths, e.g. /opt/b2-shopping) | `b2-shopping` |
-| `timezone` | Server timezone | `UTC` |
-| `enable_node_exporter` | Install node exporter | `true` |
-| `disable_password_auth` | SSH key-only | `true` |
+| Variable | Required | Default | Meaning |
+|----------|----------|---------|---------|
+| `vps_host` | yes | - | VPS IP or hostname |
+| `ssh_private_key_path` | yes | - | Path to private key (e.g. `~/.ssh/contabo_vps`) |
+| `ssh_user` | no | `root` | SSH user |
+| `ssh_port` | no | `22` | SSH port |
+| `environment` | no | `production` | Label |
+| `app_name` | no | `b2-shopping` | Base path `/opt/<app_name>/` |
+| `timezone` | no | `UTC` | `timedatectl set-timezone` |
+| `enable_node_exporter` | no | `true` | Install node exporter on 9100 |
+| `disable_password_auth` | no | `true` | SSH key-only |
 
-## Creating an Image from This VPS
-
-After you have deployed and everything is running, you can create a snapshot (golden image) with the separate Terraform in **`image/`**:
+## Quick start
 
 ```bash
-cd image
 cp terraform.tfvars.example terraform.tfvars
-# Set contabo_client_id, contabo_client_secret, instance_id (from Contabo dashboard)
-terraform init && terraform apply
+# Edit: vps_host, ssh_private_key_path
+terraform init
+terraform plan
+terraform apply
 ```
 
-See `image/README.md` for details.
+Then on the VPS: add your `docker-compose.yml` to `/opt/b2-shopping/` and run `docker compose up -d`.
+
+## Flow
+
+1. You run `terraform apply` on your machine.
+2. Terraform reads tfvars, SSHs to `vps_host` as `ssh_user` with `ssh_private_key_path`.
+3. It uploads `setup.sh` to `/tmp/setup.sh` and runs it with env: `ENVIRONMENT`, `APP_NAME`, `TIMEZONE`, `SSH_PORT`, `ENABLE_NODE_EXPORTER`, `DISABLE_PASSWORD_AUTH`.
+4. `setup.sh` runs on the VPS: apt, Docker, Nginx, PgBouncer, UFW, Fail2Ban, dirs, placeholder files, optional node exporter.
+5. Terraform removes `/tmp/setup.sh`.
+
+SSH + file + remote-exec only.
+
+## First-time setup (step by step)
+
+1. Get VPS IP and root password (or add SSH key in Contabo).
+2. Test SSH: `ssh root@YOUR_VPS_IP`. If key not set, log in with password once and add your public key to `~/.ssh/authorized_keys`.
+3. In this directory: `cp terraform.tfvars.example terraform.tfvars`. Set `vps_host` and `ssh_private_key_path`.
+4. `terraform init && terraform apply`.
+5. Verify: `ssh -i /path/to/key root@YOUR_VPS_IP`, then `docker --version`, `ls /opt/b2-shopping/`, `cat /opt/b2-shopping/config/setup-complete`.
+
+After that, put your real `docker-compose.yml` in `/opt/b2-shopping/` and run `docker compose up -d`.
+
+## Creating a snapshot (image)
+
+Terraform in `image/` creates a Contabo snapshot. Contabo API + VPS instance ID in tfvars.
 
 ## Structure
 
 ```
-customer/terraform/contabo/
-├── main.tf              # null_resource + SSH connection + file + remote-exec
+contabo/
+├── main.tf
 ├── variables.tf
 ├── outputs.tf
 ├── versions.tf
-├── setup.sh             # Full setup script (uploaded and run on VPS)
+├── setup.sh
 ├── terraform.tfvars.example
-├── README.md            # This file
-└── image/               # Create snapshot from existing VPS (with deployments)
+├── README.md
+└── image/
     ├── main.tf
     ├── variables.tf
     ├── create_snapshot.sh
-    ├── terraform.tfvars.example
-    └── README.md
+    └── terraform.tfvars.example
 ```
 
-## Re-running Setup
+## Re-running setup
 
-Setup is idempotent where possible. To re-run (e.g. after changing `setup.sh`):
-
-- Change a variable or taint the resource: `terraform taint null_resource.vps_setup`
-- Then: `terraform apply`
+Re-run: `terraform taint null_resource.vps_setup` then `terraform apply`.
 
 ## Security
 
-- `terraform.tfvars` is in `.gitignore`; do not commit secrets or your VPS IP.
-- Use a dedicated SSH key for this VPS.
-- With `disable_password_auth = true`, only key-based SSH is allowed after setup.
+terraform.tfvars is gitignored. Dedicated SSH key. `disable_password_auth = true` → key-only SSH.

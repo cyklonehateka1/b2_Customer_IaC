@@ -1,4 +1,3 @@
-# Terraform
 *.tfstate
 *.tfstate.*
 *.tfvars
@@ -9,10 +8,7 @@ crash.log
 crash.*.log
 .terraformrc
 terraform.rc
-
-# Sensitive
 *.pem
 *.key
 secrets/
-
 .DS_Store
