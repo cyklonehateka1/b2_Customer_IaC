@@ -21,9 +21,8 @@ terraform.rc
 # Terraform variable files (contain VPS IPs, SSH paths, API credentials)
 *.tfvars
 !*.tfvars.example
-# Explicit paths (terraform.tfvars and "terraform.tfvars " with trailing space)
+# Explicit paths (in case *.tfvars missed; e.g. submodules)
 customer/terraform/contabo/terraform.tfvars
-customer/terraform/contabo/terraform.tfvars?
 customer/terraform/contabo/image/terraform.tfvars
 
 # -----------------------------------------------------------------------------
