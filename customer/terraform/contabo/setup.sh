@@ -138,7 +138,6 @@ timedatectl set-timezone "$TIMEZONE"
 log "Dirs..."
 mkdir -p /opt/"$APP_NAME"/{config,logs,backups,data,nginx/sites-available,nginx/snippets,nginx/ssl,traefik,ssl/certs,scripts}
 chmod -R 755 /opt/"$APP_NAME"
-setfacl -R -d -m u::rwx,g::rwx,o::rx /opt/"$APP_NAME" 2>/dev/null || true
 
 log "Nginx..."
 mkdir -p /etc/nginx/snippets-app
