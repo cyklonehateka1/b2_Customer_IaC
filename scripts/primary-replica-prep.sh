@@ -19,6 +19,8 @@ Match User replica-tunnel
     AllowTcpForwarding local
     PermitOpen 127.0.0.1:5432
     PermitListen none
+    AllowStreamLocalForwarding no
+    PermitTunnel no
     X11Forwarding no
     AllowAgentForwarding no
     PermitTTY no
