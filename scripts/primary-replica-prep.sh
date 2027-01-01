@@ -14,6 +14,18 @@ printf 'restrict,port-forwarding,permitopen="127.0.0.1:5432",command="/bin/false
   > /home/replica-tunnel/.ssh/authorized_keys
 chown replica-tunnel:replica-tunnel /home/replica-tunnel/.ssh/authorized_keys
 chmod 600 /home/replica-tunnel/.ssh/authorized_keys
+cat > /etc/ssh/sshd_config.d/40-replica-tunnel.conf <<'CONF'
+Match User replica-tunnel
+    AllowTcpForwarding local
+    PermitOpen 127.0.0.1:5432
+    PermitListen none
+    X11Forwarding no
+    AllowAgentForwarding no
+    PermitTTY no
+Match all
+CONF
+sshd -t || { rm -f /etc/ssh/sshd_config.d/40-replica-tunnel.conf; echo "sshd rejected the tunnel rules" >&2; exit 1; }
+systemctl reload ssh
 
 # replication login and slot; the password goes in through a psql variable, never on the command line
 docker exec -i -e PW="$REPLICATOR_PASSWORD" postgres sh -c 'psql -X -q -v ON_ERROR_STOP=1 -v pw="$PW" -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'

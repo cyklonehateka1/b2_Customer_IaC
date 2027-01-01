@@ -57,7 +57,7 @@ primary_slot_name = 'gcp_replica'
 CONF
     su-exec postgres touch $DATA/standby.signal"
   docker run -d --name b2-replica --restart unless-stopped --network host \
-    -v b2_replica_data:$DATA $IMAGE postgres -c listen_addresses=127.0.0.1 -c hot_standby=on >/dev/null
+    -v b2_replica_data:$DATA $IMAGE postgres -c listen_addresses='' -c hot_standby=on >/dev/null
 fi
 
 cat > /etc/cron.d/b2-replica <<CRON

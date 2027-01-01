@@ -4,6 +4,7 @@
 # 2. the continuous archive, restored to its latest change
 # Nothing here touches the live copy.
 set -euo pipefail
+umask 077
 B=/opt/b2-replica
 . "$(dirname "$0")/backup-lib.sh"
 IMAGE=postgres:16.11-alpine3.23
@@ -15,7 +16,7 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'problem restore "the weekly restore test failed. Check $B/restore-test.log on Google Cloud."; exit 1' ERR
-cleanup; mkdir -p "$W"
+cleanup; install -d -m 700 "$W"
 
 count() { # container user table
   docker exec "$1" psql -X -At -U "$2" -d restoretest -c "select count(*) from \"$3\""
